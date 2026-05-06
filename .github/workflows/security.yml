@@ -1,15 +1,3 @@
-# Archivo: .github/workflows/security.yml
-# Lab DevSecOps — Arquitectura de Sistemas de Seguridad CUGDL — Semana 9
-#
-# INSTRUCCIONES: Completa los bloques marcados con TODO.
-# No modifiques nada fuera de esos bloques a menos que la guía lo indique.
-# Cuando termines, haz commit y revisa la pestaña Actions en GitHub.
-#
-# NOTA SOBRE RUTAS: el runner descarga el repositorio completo en su raíz.
-# La aplicación del lab está en:
-#   Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/
-# Todas las rutas relativas en este archivo parten desde ahí.
-
 name: Pipeline de Seguridad DevSecOps
 
 on:
@@ -22,7 +10,7 @@ on:
 jobs:
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # ETAPA 1 — SAST
+  # ETAPA 1 — SAST (Semgrep)
   # ═══════════════════════════════════════════════════════════════════════════
   sast:
     name: SAST - Semgrep
@@ -40,29 +28,15 @@ jobs:
       - name: Ejecutar análisis SAST
         run: |
           semgrep --config p/python \
-                  --config p/owasp-top-ten \
-                  --config p/secrets \
-                  --config p/sql-injection \
-                  --error \
-                  --json \
-                  --output=semgrep-results.json \
-                  Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/ || true
-          semgrep --config p/python \
-                  --config p/owasp-top-ten \
-                  --config p/secrets \
-                  --config p/sql-injection \
-                  Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/
-
-      - name: Guardar resultados SAST
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: semgrep-results
-          path: semgrep-results.json
+          --config p/owasp-top-ten \
+          --config p/secrets \
+          --config p/sql-injection \
+          --error \
+          Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/
 
 
   # ═══════════════════════════════════════════════════════════════════════════
-  # ETAPA 2 — SCA
+  # ETAPA 2 — SCA (pip-audit)
   # ═══════════════════════════════════════════════════════════════════════════
   sca:
     name: SCA - pip-audit
@@ -81,18 +55,7 @@ jobs:
       - name: Instalar y ejecutar pip-audit
         run: |
           pip install pip-audit
-          pip-audit -r Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/requirements.txt \
-                    --format=json \
-                    --output=audit-report.json || true
-          echo '--- Reporte de CVEs ---'
-          pip-audit -r Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/requirements.txt || true
-
-      - name: Guardar reporte de auditoria
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pip-audit-report
-          path: audit-report.json
+          pip-audit -r Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/requirements.txt
 
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -121,20 +84,3 @@ jobs:
       - name: Ejecutar tests
         run: |
           pytest Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/tests/ -v
-
-
-  # ═══════════════════════════════════════════════════════════════════════════
-  # ETAPA 4 — ESTADO FINAL
-  # ═══════════════════════════════════════════════════════════════════════════
-  pipeline-status:
-    name: Estado final del pipeline
-    runs-on: ubuntu-latest
-    needs: [ sast, sca, tests ]
-    if: always()
-
-    steps:
-      - name: Resumen
-        run: |
-          echo 'SAST: ${{ needs.sast.result }}'
-          echo 'Dependencias: ${{ needs.sca.result }}'
-          echo 'Tests: ${{ needs.tests.result }}'
