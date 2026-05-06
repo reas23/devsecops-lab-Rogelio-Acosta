@@ -27,13 +27,12 @@ jobs:
 
       - name: Ejecutar análisis SAST
         run: |
-          semgrep --config p/python \
-          --config p/owasp-top-ten \
-          --config p/secrets \
-          --config p/sql-injection \
-          --error \
-          Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/ || true
-
+            semgrep --config p/python \
+            --config p/owasp-top-ten \
+            --config p/secrets \
+            --config p/sql-injection \
+            --error \
+            Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/
 
   # ═══════════════════════════════════════════════════════════════════════════
   # ETAPA 2 — SCA (pip-audit)
