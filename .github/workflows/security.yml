@@ -1,3 +1,6 @@
+
+
+
 name: Pipeline de Seguridad DevSecOps
 
 on:
@@ -8,15 +11,34 @@ on:
   workflow_dispatch:
 
 jobs:
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # ETAPA 1 — SAST (Semgrep)
+  # ═══════════════════════════════════════════════════════════════════════════
   sast:
     name: SAST - Semgrep
     runs-on: ubuntu-latest
     continue-on-error: true
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
-      - run: pip install semgrep
-      - run: |
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Semgrep
+        run: pip install semgrep
+
+      - name: Ejecutar análisis SAST
+        run: |
+          semgrep --config p/python \
+          --config p/owasp-top-ten \
+          --config p/secrets \
+          --config p/sql-injection \
+          --error \
+          --json \
+          --output=semgrep-results.json \
+          Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/ || true
+
           semgrep --config p/python \
           --config p/owasp-top-ten \
           --config p/secrets \
@@ -24,31 +46,91 @@ jobs:
           --error \
           Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/
 
+      - name: Guardar resultados SAST
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep-results
+          path: semgrep-results.json
+
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # ETAPA 2 — SCA (pip-audit)
+  # ═══════════════════════════════════════════════════════════════════════════
   sca:
     name: SCA - pip-audit
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: |
+
+      - name: Instalar y ejecutar pip-audit
+        run: |
           pip install pip-audit
+
+          pip-audit -r Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/requirements.txt \
+          --format=json \
+          --output=audit-report.json || true
+
+          echo '--- Reporte de CVEs ---'
+
           pip-audit -r Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/requirements.txt || true
 
+      - name: Guardar reporte de auditoría
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pip-audit-report
+          path: audit-report.json
+
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # ETAPA 3 — TESTS
+  # ═══════════════════════════════════════════════════════════════════════════
   tests:
     name: Tests - pytest
     runs-on: ubuntu-latest
-    needs: [sast, sca]
+    needs: [ sast, sca ]
+    timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: |
+
+      - name: Instalar dependencias
+        run: |
           pip install -r Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/app/requirements.txt
           pip install pytest
-      - run: |
+
+      - name: Ejecutar tests
+        run: |
           pytest Unidad_3_Seguridad_en_Aplicaciones_y_Datos/devsecops-lab/tests/ -v
+
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # ESTADO FINAL DEL PIPELINE
+  # ═══════════════════════════════════════════════════════════════════════════
+  pipeline-status:
+    name: Estado final del pipeline
+    runs-on: ubuntu-latest
+    needs: [sast, sca, tests]
+    if: always()
+
+    steps:
+      - name: Resumen
+        run: |
+          echo 'SAST: ${{ needs.sast.result }}'
+          echo 'Dependencias: ${{ needs.sca.result }}'
+          echo 'Tests: ${{ needs.tests.result }}'
